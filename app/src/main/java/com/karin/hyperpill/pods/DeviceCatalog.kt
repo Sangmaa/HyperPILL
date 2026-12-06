@@ -93,7 +93,7 @@ object DeviceCatalog {
         other("Moondrop SUSANOO TWS IOS", listOf("susanoo"), "moondrop_susanoo_tws"),
         other("SUSANOO TWS", listOf("susanoo"), "susanoo_tws"),
         other("MOONDROP The Garden", listOf("garden"), "moondrop_the_garden"),
-        other("Moondrop U.C.T.S.", listOf("moondropucts"), "moondrop_u_c_t_s"),
+        other("Moondrop U.C.T.S.", listOf("moondropucts", "moondropu.c.t.s."), "moondrop_u_c_t_s"),
         other("MOONDROP Ultrasonic", listOf("ultrasonic"), "moondrop_ultrasonic"),
         other("MOONDROP VOYAGER", listOf("voyager"), "moondrop_voyager"),
         other("MOONDROP x YASUNO KIYONO", listOf("yasunokiyono", "yasuno", "kiyono"), "moondrop_x_yasuno_kiyono"),
@@ -105,9 +105,16 @@ object DeviceCatalog {
         other("Robin's Earphones", listOf("robins", "robin", "知更鸟"), "robin_s_earphones"),
     )
 
-    /** Strips the punctuation devices differ on ("MOONDROP PILL" vs "moondrop-pill"). */
+    /**
+     * Strips the punctuation devices differ on ("MOONDROP PILL" vs "moondrop-pill").
+     *
+     * Dots matter: "Moondrop U.C.T.S." announces itself with them, and leaving them in
+     * meant the entry could only ever be found by exact display name, never by alias.
+     */
     fun normalize(name: String?): String =
-        name.orEmpty().lowercase().replace("-", "").replace("_", "").replace(" ", "")
+        name.orEmpty().lowercase()
+            .replace("-", "").replace("_", "").replace(" ", "")
+            .replace(".", "").replace("\u00B7", "")
 
     /** Longest alias first, so "goldenages2" wins over "goldenages". */
     private val byAlias: List<Pair<String, Entry>> =
