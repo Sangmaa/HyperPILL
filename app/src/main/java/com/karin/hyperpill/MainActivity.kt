@@ -12,10 +12,15 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
-import com.karin.hyperpill.ui.MainScreen
+import com.karin.hyperpill.ui.AppSettings
+import com.karin.hyperpill.ui.MainTabs
 import com.karin.hyperpill.ui.theme.HyperPILLTheme
+import io.github.libxposed.service.XposedService
 
 class MainActivity : ComponentActivity() {
 
@@ -36,12 +41,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppSettings.attach(this)
         requestNotificationPermissionIfNeeded()
         // The module usually connects before this screen is ever opened, so the UI starts
         // mirroring that session instead of waiting for a manual tap.
         viewModel.startMirroringSystemSession()
         setContent {
-            HyperPILLTheme {
+            val themeMode = remember { AppSettings.themeMode(this) }
+            val accentMode = remember { AppSettings.accentMode(this) }
+            var xposedService by remember { mutableStateOf(HyperPILLApplication.xposedService) }
+
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val listener: (XposedService?) -> Unit = { xposedService = it }
+                HyperPILLApplication.addServiceListener(listener)
+                onDispose { HyperPILLApplication.removeServiceListener(listener) }
+            }
+
+        HyperPILLTheme(colorSchemeMode = themeMode, accentMode = accentMode) {
                 val state by viewModel.uiState.collectAsState()
                 val context = LocalContext.current
                 val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
@@ -54,9 +70,10 @@ class MainActivity : ComponentActivity() {
                     if (permissionGranted) viewModel.refreshDevices()
                 }
 
-                MainScreen(
+                MainTabs(
                     state = state,
                     permissionGranted = permissionGranted,
+                    xposedService = xposedService,
                     onRequestPermission = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)

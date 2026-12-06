@@ -17,6 +17,7 @@
     </queries>
 
     <application
+        android:name=".HyperPILLApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -30,7 +31,18 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.HyperPILL"
-            android:windowSoftInputMode="adjustResize" />
+            android:windowSoftInputMode="adjustResize">
+            <!--
+                LSPosed shows the "open app" button on the module detail page only for an
+                activity that declares this category. Without it the module page has no way
+                to launch the UI.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
 
         <!--
             The launcher entry sits on an alias instead of on .MainActivity so the icon can

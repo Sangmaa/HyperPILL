@@ -25,7 +25,7 @@ object ConfigManager {
     @Volatile
     private var logLevel: Int = LOG_LEVEL_BASIC
     @Volatile
-    private var islandMode: Int = ISLAND_MODE_OFFICIAL
+    private var islandMode: Int = ISLAND_MODE_MODULE
 
     fun init(prefs: SharedPreferences) {
         fakeDeviceId = prefs.getString(PREF_KEY_FAKE_DEVICE_ID, DEFAULT_FAKE_DEVICE_ID)
@@ -33,7 +33,7 @@ object ConfigManager {
             ?.takeIf { it.isNotEmpty() }
             ?: DEFAULT_FAKE_DEVICE_ID
         logLevel = prefs.getInt(PREF_KEY_LOG_LEVEL, LOG_LEVEL_BASIC).coerceIn(LOG_LEVEL_OFF, LOG_LEVEL_DEBUG)
-        islandMode = prefs.getInt(PREF_KEY_ISLAND_MODE, ISLAND_MODE_OFFICIAL).coerceIn(ISLAND_MODE_NONE, ISLAND_MODE_MODULE)
+        islandMode = prefs.getInt(PREF_KEY_ISLAND_MODE, ISLAND_MODE_MODULE).coerceIn(ISLAND_MODE_NONE, ISLAND_MODE_MODULE)
     }
 
     fun refreshFromPrefs(prefs: SharedPreferences) = init(prefs)

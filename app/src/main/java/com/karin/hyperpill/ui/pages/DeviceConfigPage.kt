@@ -1,4 +1,4 @@
-package com.karin.hyperpill.ui
+package com.karin.hyperpill.ui.pages
 
 import android.content.Intent
 import androidx.compose.foundation.Image
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,7 +85,7 @@ fun DeviceConfigPage(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             SmallTopAppBar(
-                title = deviceName ?: "设备配置",
+                title = deviceName ?: stringResource(R.string.earphones_configure),
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,
@@ -92,7 +93,7 @@ fun DeviceConfigPage(
                     ) {
                         Icon(
                             imageVector = MiuixIcons.Back,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }

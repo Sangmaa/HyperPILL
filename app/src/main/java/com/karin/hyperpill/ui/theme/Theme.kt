@@ -9,16 +9,33 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
+/**
+ * Accent mode 0 keeps the fixed HyperOS palette, accent mode 1 derives the palette
+ * from the wallpaper (Monet). The two are kept as separate axes so switching between
+ * light/dark does not lose the Monet choice.
+ */
+const val ACCENT_DEFAULT = 0
+const val ACCENT_MONET = 1
+
 @Composable
 fun HyperPILLTheme(
     colorSchemeMode: ColorSchemeMode = ColorSchemeMode.System,
+    accentMode: Int = ACCENT_DEFAULT,
     content: @Composable () -> Unit
 ) {
-    val controller = remember(colorSchemeMode) { ThemeController(colorSchemeMode) }
+    val actualMode = when (accentMode) {
+        ACCENT_MONET -> when (colorSchemeMode) {
+            ColorSchemeMode.Light -> ColorSchemeMode.MonetLight
+            ColorSchemeMode.Dark -> ColorSchemeMode.MonetDark
+            else -> ColorSchemeMode.MonetSystem
+        }
+        else -> colorSchemeMode
+    }
+    val controller = remember(actualMode) { ThemeController(actualMode) }
 
-    when (colorSchemeMode) {
+    when (actualMode) {
         ColorSchemeMode.Light, ColorSchemeMode.Dark -> {
-            val nightMode = if (colorSchemeMode == ColorSchemeMode.Dark)
+            val nightMode = if (actualMode == ColorSchemeMode.Dark)
                 Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
             val currentConfig = LocalConfiguration.current
             val overrideConfig = remember(currentConfig, nightMode) {

@@ -18,8 +18,8 @@ android {
         applicationId = "com.karin.hyperpill"
         minSdk = 35
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.3"
+        versionCode = 4
+        versionName = "1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -67,12 +67,13 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
-    // The UI only ships Chinese and English, so every other locale that Compose and Miuix
+    // The UI only ships Simplified Chinese, so every other locale that Compose and Miuix
     // package is dead weight in resources.arsc and in res/values-*.
     androidResources {
-        localeFilters += listOf("zh", "en")
+        localeFilters += listOf("zh")
     }
 
     // AGP leaves classes.dex stored (uncompressed) for minSdk >= 28 because ART can map it

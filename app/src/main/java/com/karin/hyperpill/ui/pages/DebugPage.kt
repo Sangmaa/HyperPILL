@@ -1,4 +1,4 @@
-package com.karin.hyperpill.ui
+package com.karin.hyperpill.ui.pages
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,39 +9,43 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.karin.hyperpill.PillUiState
+import com.karin.hyperpill.R
 import com.karin.hyperpill.pods.PillProducts
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun DebugPage(
-    currentSpoofedName: String?,
-    onSpoofDevice: (String?) -> Unit,
-    onBack: () -> Unit
+    state: PillUiState,
+    onBack: () -> Unit,
+    onSpoofDevice: (String?) -> Unit
 ) {
+    val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
         topBar = {
             SmallTopAppBar(
-                title = "调试功能",
+                title = stringResource(R.string.settings_debug),
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.padding(start = 16.dp)
-                    ) {
+                    IconButton(onClick = onBack, modifier = Modifier.padding(start = 16.dp)) {
                         Icon(
                             imageVector = MiuixIcons.Back,
-                            contentDescription = "返回"
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -49,42 +53,50 @@ fun DebugPage(
         }
     ) { padding ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                top = padding.calculateTopPadding() + 12.dp,
+                end = 12.dp,
+                bottom = 12.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             item {
                 Text(
-                    "伪装机型",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "选择后会模拟已连接该设备，仅用于界面测试，不会真实建立蓝牙连接。",
-                    fontSize = 13.sp
+                    text = stringResource(R.string.settings_debug_summary),
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                 )
             }
-
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Column {
                         PillProducts.all.forEach { product ->
                             BasicComponent(
                                 title = product.name,
                                 summary = product.model,
                                 endActions = {
-                                    if (currentSpoofedName == product.name) {
-                                        Text("当前", fontSize = 12.sp)
+                                    if (state.spoofedDeviceName == product.name) {
+                                        Text(
+                                            text = stringResource(R.string.earphones_connected),
+                                            fontSize = 12.sp
+                                        )
                                     }
                                 },
                                 onClick = { onSpoofDevice(product.name) }
                             )
                         }
+                    }
+                }
+            }
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Column {
                         BasicComponent(
-                            title = "取消伪装",
-                            summary = "恢复真实连接状态",
+                            title = stringResource(R.string.settings_general),
+                            summary = stringResource(R.string.settings_debug_summary),
                             onClick = { onSpoofDevice(null) }
                         )
                     }

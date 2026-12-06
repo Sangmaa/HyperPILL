@@ -714,6 +714,20 @@ object MiBluetoothToastHook : HookContext() {
             return
         }
 
+        // Registering only from MiuiBluetoothNotification constructors made the receiver depend
+        // on that class being instantiated before the first connection. HyperOS 4 builds differ
+        // in when (or whether) that happens early, which lost the first battery broadcast after
+        // a process restart. Application start is a guaranteed entry point, so use it first and
+        // keep the constructors as a fallback.
+        runCatching {
+            hookAfter(findMethod("android.app.Instrumentation", "callApplicationOnCreate", android.app.Application::class.java)) {
+                (args[0] as? android.content.Context)?.let { registerFocusIslandReceiver(it) }
+            }
+            Log.diag("[MiToast] Instrumentation.callApplicationOnCreate hook INSTALLED")
+        }.onFailure {
+            Log.diag("[MiToast] Instrumentation hook unavailable: ${it}")
+        }
+
         // HyperOS 4 changed which constructor the Bluetooth stack actually uses. The class
         // still exposes both a (Context, Looper) and a (Looper, BluetoothHeadsetService)
         // constructor, but only the latter is invoked at runtime. Selecting by parameter
@@ -784,11 +798,23 @@ object MiBluetoothToastHook : HookContext() {
             addAction(com.karin.hyperpill.pods.HyperPILLAction.ACTION_PODS_CONNECTED)
             addAction(com.karin.hyperpill.pods.HyperPILLAction.ACTION_PODS_DISCONNECTED)
             addAction(com.karin.hyperpill.pods.HyperPILLAction.ACTION_PODS_BATTERY_CHANGED)
+            // Sent by the card's delete intent when the user swipes it away. HyperOS allows an
+            // ongoing card to be cleared, so without this the card stayed gone until the next
+            // battery packet (up to the 30 s poll interval).
+            addAction(com.karin.hyperpill.utils.HyperPillNotificationUtil.ACTION_NOTIFICATION_DISMISSED)
         }
         context.registerReceiver(object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
                 Log.diag("[MiToast] RX ${intent?.action}")
                 when (intent?.action) {
+                    com.karin.hyperpill.utils.HyperPillNotificationUtil.ACTION_NOTIFICATION_DISMISSED -> {
+                        val device = runCatching {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra<android.bluetooth.BluetoothDevice>("android.bluetooth.device.extra.DEVICE")
+                        }.getOrNull()
+                        Log.diag("[MiToast] card swiped away, scheduling restore device=${device?.address}")
+                        com.karin.hyperpill.utils.HyperPillNotificationUtil.scheduleRestoreAfterSwipe(device)
+                    }
                     com.karin.hyperpill.pods.HyperPILLAction.ACTION_PODS_CONNECTED -> {
                         connectedAddress = intent.getStringExtra("address")
                         islandShownForAddress = null
@@ -839,7 +865,16 @@ object MiBluetoothToastHook : HookContext() {
                         device?.let {
                             com.karin.hyperpill.utils.HyperPillNotificationUtil.showPodsNotification(ctx, it, battery)
                         }
-                        if (islandShownForAddress != address) {
+                        // The user-facing island switch: NONE drops the module island
+                        // entirely, OFFICIAL leaves the pop-up to HyperOS itself and only
+                        // keeps the persistent card, MODULE (default) shows the ear-art
+                        // island once per connection.
+                        val islandMode = com.karin.hyperpill.hook.ConfigManager.islandMode()
+                        if (islandMode == com.karin.hyperpill.hook.ConfigManager.ISLAND_MODE_NONE) {
+                            Log.diag("[MiToast]   -> island skipped, mode=NONE")
+                        } else if (islandMode == com.karin.hyperpill.hook.ConfigManager.ISLAND_MODE_OFFICIAL) {
+                            Log.diag("[MiToast]   -> island skipped, mode=OFFICIAL")
+                        } else if (islandShownForAddress != address) {
                             val deviceName = runCatching { device?.alias ?: device?.name }.getOrNull()
                             val ok = com.karin.hyperpill.utils.FocusIslandUtil.showBatteryIsland(ctx, battery, deviceName)
                             Log.diag("[MiToast]   -> island result=$ok")

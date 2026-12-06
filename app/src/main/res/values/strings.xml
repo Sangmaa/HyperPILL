@@ -1,3 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HyperPILL</string>
+
+    <string name="tab_module">模块</string>
+    <string name="tab_earphones">耳机</string>
+    <string name="tab_settings">设置</string>
+
+    <string name="module_status_active">已激活</string>
+    <string name="module_status_inactive">未激活</string>
+    <string name="module_status_active_summary">钩子已在蓝牙进程中运行</string>
+    <string name="module_status_inactive_summary">请在 LSPosed 中启用 HyperPILL，然后重启蓝牙进程</string>
+    <string name="module_status_no_scope">蓝牙作用域尚未授权</string>
+
+    <string name="bluetooth_service">蓝牙服务</string>
+    <string name="bluetooth_service_ok">响应正常</string>
+    <string name="bluetooth_service_timeout">无响应</string>
+    <string name="paired_devices">已配对设备</string>
+    <string name="connected_device">已连接</string>
+    <string name="not_connected">未连接</string>
+    <string name="info_card">系统信息</string>
+    <string name="info_system_version">系统版本</string>
+    <string name="info_app_version">应用版本</string>
+    <string name="info_android_version">Android 版本</string>
+    <string name="info_lsposed_version">LSPosed 版本</string>
+    <string name="info_device_model">设备型号</string>
+    <string name="info_unknown">未知</string>
+
+    <string name="battery_title">电量</string>
+    <string name="battery_left">左</string>
+    <string name="battery_right">右</string>
+    <string name="battery_case">仓</string>
+    <string name="battery_unknown">--</string>
+    <string name="battery_charging">充电中</string>
+
+    <string name="earphones_picker_title">耳机</string>
+    <string name="earphones_no_device">未找到名称包含 Pill / MOONDROP 的设备</string>
+    <string name="earphones_select">选择设备</string>
+    <string name="earphones_connect">连接</string>
+    <string name="earphones_disconnect">断开</string>
+    <string name="earphones_connected">已连接</string>
+    <string name="earphones_refresh">刷新</string>
+    <string name="earphones_configure">配置</string>
+    <string name="earphones_permission_title">需要蓝牙权限</string>
+    <string name="earphones_permission_summary">授予蓝牙连接权限后才能读取已配对的 Moondrop PILL 设备。</string>
+    <string name="earphones_permission_grant">授予权限</string>
+
+    <string name="settings_general">通用</string>
+    <string name="settings_theme">外观</string>
+    <string name="settings_theme_summary">主题与强调色</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_log_level">日志级别</string>
+    <string name="settings_island_mode">灵动岛模式</string>
+    <string name="settings_hide_icon">隐藏桌面图标</string>
+    <string name="settings_hide_icon_summary">关闭后可从 LSPosed 的模块页面再次进入</string>
+    <string name="settings_debug">调试功能</string>
+    <string name="settings_debug_summary">模拟已连接设备</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_about_summary">版本、开发者与引用</string>
+
+    <string name="theme_title">主题</string>
+    <string name="theme_color">强调色</string>
+    <string name="theme_color_summary">莫奈会跟随壁纸取色</string>
+    <string name="theme_follow_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="color_default">默认</string>
+    <string name="color_monet">莫奈</string>
+
+    <string name="language_system">跟随系统</string>
+    <string name="language_chinese">简体中文</string>
+    <string name="language_english">English</string>
+    <string name="language_traditional">繁體中文</string>
+
+    <string name="log_level_off">关闭</string>
+    <string name="log_level_basic">基础</string>
+    <string name="log_level_debug">调试</string>
+
+    <string name="island_mode_none">关闭</string>
+    <string name="island_mode_official">系统灵动岛</string>
+    <string name="island_mode_module">模块灵动岛</string>
+
+    <string name="about_version">版本</string>
+    <string name="about_project">项目地址</string>
+    <string name="about_license">开源协议</string>
+    <string name="about_credits">引用</string>
+    <string name="about_developers">开发者</string>
+
+    <string name="back">返回</string>
+    <string name="retry">重试</string>
+    <string name="loading">处理中…</string>
+    <string name="error_title">连接信息</string>
 </resources>
