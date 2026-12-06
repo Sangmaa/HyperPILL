@@ -60,6 +60,13 @@ object AppSettings {
         hookPrefs(context).edit().putBoolean(ConfigManager.PREF_KEY_ISLAND_ENABLED, enabled).commit()
     }
 
+    fun yieldToOfficialApp(context: Context): Boolean =
+        hookPrefs(context).getBoolean(ConfigManager.PREF_KEY_YIELD_TO_OFFICIAL_APP, false)
+
+    fun setYieldToOfficialApp(context: Context, enabled: Boolean) {
+        hookPrefs(context).edit().putBoolean(ConfigManager.PREF_KEY_YIELD_TO_OFFICIAL_APP, enabled).commit()
+    }
+
     /**
      * Same file the hooks open through getRemotePreferences(). commit() rather than apply()
      * so the value is on disk before the hooked process is told about the change.

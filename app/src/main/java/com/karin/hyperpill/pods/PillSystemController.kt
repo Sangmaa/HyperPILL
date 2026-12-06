@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.BroadcastReceiver
 import android.os.Handler
 import android.os.Looper
+import com.karin.hyperpill.hook.ConfigManager
 import com.karin.hyperpill.hook.Log
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -19,6 +20,17 @@ object HyperPILLAction {
     const val ACTION_PODS_CONFIG_CHANGED = "com.karin.hyperpill.action.pods_config_changed"
     const val ACTION_APPLY_CONFIG = "com.karin.hyperpill.action.apply_config"
     const val ACTION_REFRESH_STATUS = "com.karin.hyperpill.action.refresh_status"
+
+    /**
+     * Sent by the hook injected into the official MOONDROP app while it is running.
+     *
+     * The Bluetooth process uses it as a liveness lease: while it keeps arriving, the
+     * official app owns the earbud's single RFCOMM channel and this module steps aside.
+     */
+    const val ACTION_OFFICIAL_APP_PRESENCE = "com.karin.hyperpill.action.official_app_presence"
+
+    /** Package name of the sender, so a stale or foreign broadcast can be rejected. */
+    const val EXTRA_OFFICIAL_APP_PACKAGE = "com.karin.hyperpill.extra.official_app_package"
 }
 
 data class PodParams(
@@ -164,6 +176,41 @@ object PillSystemController {
     /** Invalidates a queued watchdog run when a newer session replaces it. */
     private var reconnectToken = 0L
 
+    /**
+     * True while the RFCOMM channel has been handed to the official MOONDROP app.
+     *
+     * The earbud accepts a single SPP client. When the user opens the official app it
+     * opens the same channel, and two clients fight over it: reads return -1, both sides
+     * push conflicting control frames, and the battery values on the system UI start
+     * jumping. While the official app is alive this module therefore stops owning the
+     * socket entirely instead of competing for it.
+     */
+    private var yielded = false
+
+    /** Loop that re-evaluates the lease while the module is standing aside. */
+    private var yieldWatch: Runnable? = null
+
+    /**
+     * Session details kept across a yield.
+     *
+     * disconnectInternal() clears the live session, but handing control back needs the
+     * same device and context to reopen it. Keeping them here means control returns by
+     * itself when the official app closes, instead of waiting for the user to reconnect
+     * the earbuds by hand.
+     */
+    private var yieldedDevice: BluetoothDevice? = null
+    private var yieldedContext: Context? = null
+    private var yieldedAddress: String? = null
+
+    /**
+     * Uptime of the last presence broadcast received in this process.
+     *
+     * Held in memory rather than read back from preferences: the broadcast is delivered
+     * in-process and is authoritative, and a preference write from another process may
+     * not be visible here in time.
+     */
+    private var officialAppLastSeenMs = 0L
+
     private val handler = Handler(Looper.getMainLooper())
 
     /**
@@ -194,6 +241,12 @@ object PillSystemController {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
+                HyperPILLAction.ACTION_OFFICIAL_APP_PRESENCE -> {
+                    val fromPackage = intent.getStringExtra(HyperPILLAction.EXTRA_OFFICIAL_APP_PACKAGE)
+                    Log.diag("[Yield] presence broadcast from $fromPackage")
+                    noteOfficialAppPresence(fromPackage)
+                }
+
                 HyperPILLAction.ACTION_REFRESH_STATUS -> {
                     Log.d(TAG, "refresh status requested")
                     // Re-announce the session before querying. Receivers that hooked in
@@ -221,12 +274,165 @@ object PillSystemController {
         // A connect driven by the Bluetooth stack means a fresh link, so the backoff the
         // watchdog accumulated for the previous one no longer applies.
         reconnectAttempts = 0
+        // Check the lease before touching the socket: the official app may already own the
+        // channel, in which case opening it here would evict the app instead of cooperating.
+        evaluateYield()
         connectInternal(context, device)
+    }
+
+    /**
+     * True when the official app currently owns the earbud channel.
+     *
+     * Every entry point that would touch the socket consults this first. Without the
+     * guard the module would reopen the channel on the next A2DP event and fight the
+     * official app for it, which is exactly the conflict this feature exists to avoid.
+     */
+    fun isYielded(): Boolean = yielded
+
+    /**
+     * Records that the official app is alive and re-evaluates whether to stand aside.
+     *
+     * Called from the presence broadcast and from the lease watch loop.
+     */
+    @Synchronized
+    fun noteOfficialAppPresence(fromPackage: String?) {
+        val allowed = ConfigManager.officialAppPackages()
+        if (fromPackage == null || allowed.none { it == fromPackage }) {
+            Log.diag("[Yield] presence from '$fromPackage' ignored (not in ${allowed})")
+            return
+        }
+        officialAppLastSeenMs = android.os.SystemClock.elapsedRealtime()
+        evaluateYield()
+    }
+
+    /**
+     * Re-evaluates the lease and enters or leaves the yielded state.
+     *
+     * Idempotent, so it is safe to call from a heartbeat, from a config change, from
+     * connect and from the watch loop.
+     */
+    @Synchronized
+    fun evaluateYield() {
+        val enabled = ConfigManager.yieldToOfficialApp()
+        val now = android.os.SystemClock.elapsedRealtime()
+        val lastSeen = if (officialAppLastSeenMs > 0L) officialAppLastSeenMs
+        else ConfigManager.officialAppLastSeenMs()
+        val alive = com.karin.hyperpill.hook.YieldPolicy.officialAlive(now, lastSeen)
+        // While yielded the socket is closed on purpose, so "a session exists" has to count
+        // the parked session as well -- otherwise the very act of yielding would look like
+        // a disconnect and hand control straight back, opening the socket again in a loop.
+        val sessionKnown = (connected.get() && device != null) || (yielded && yieldedDevice != null)
+        // The user may have put the earbuds away while the official app was open. In that
+        // case there is nothing to hand back: drop the parked session instead of trying to
+        // reopen a link that no longer exists.
+        if (yielded && !sessionKnown) {
+            clearYield()
+            return
+        }
+        if (yielded) {
+            // Do NOT probe the parked device's A2DP state here. The check runs on the very
+            // A2DP state-change callback that brings the link up, and at that instant the
+            // profile state has not propagated yet, so isConnected(A2DP) answers false and
+            // the parked session was dropped one frame after it was created -- the module
+            // then reopened the socket it had just handed over. A real disconnect is already
+            // authoritative: disconnect() clears the yield before anything else runs.
+            if (yieldedDevice == null) {
+                clearYield()
+                return
+            }
+        }
+        val shouldYield = com.karin.hyperpill.hook.YieldPolicy.shouldYield(enabled, alive, sessionKnown)
+        Log.diag("[Yield] eval enabled=$enabled alive=$alive session=$sessionKnown lastSeen=$lastSeen age=${now - lastSeen} yielded=$yielded")
+        if (shouldYield && !yielded) {
+            enterYield()
+        } else if (!shouldYield && yielded) {
+            leaveYield()
+        }
+    }
+
+    /**
+     * Stops owning the socket so the official app can use it.
+     *
+     * The session is closed without notifying the host as a disconnect: from the user's
+     * point of view the earbuds are still connected, they are merely being driven by the
+     * official app now. The notification and island are withdrawn because their last
+     * battery snapshot would otherwise freeze on screen as stale information.
+     */
+    private fun enterYield() {
+        yielded = true
+        Log.diag("[Yield] control -> official app (lease fresh), releasing RFCOMM")
+        // Capture the session before teardown: handing control back has to reopen the very
+        // same device, and disconnectInternal() nulls both fields.
+        val address = device?.address
+        yieldedDevice = device
+        yieldedContext = context
+        yieldedAddress = address
+        // The receiver stays registered: the presence heartbeats that end the yield arrive
+        // through it, so unregistering here would make the yield permanent until a restart.
+        disconnectInternal(notifyDisconnect = false, scheduleRetry = false, keepReceiver = true)
+        runCatching {
+            val ctx = yieldedContext
+            if (ctx != null) {
+                val intent = Intent(HyperPILLAction.ACTION_PODS_DISCONNECTED).apply {
+                    putExtra("address", address)
+                    addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                }
+                ctx.sendBroadcast(Intent(intent).setPackage(ctx.packageName))
+                BROADCAST_TARGETS.forEach { pkg -> ctx.sendBroadcast(Intent(intent).setPackage(pkg)) }
+            }
+        }
+        startYieldWatch()
+    }
+
+    /** Reopens the channel once the official app is gone. */
+    private fun leaveYield() {
+        Log.diag("[Yield] official app -> control (lease expired), reopening RFCOMM")
+        val ctx = yieldedContext
+        val dev = yieldedDevice
+        clearYield()
+        if (ctx != null && dev != null) {
+            connectInternal(ctx, dev)
+        }
+    }
+
+    /** Re-checks the lease periodically while standing aside, so control returns on its own. */
+    private fun startYieldWatch() {
+        stopYieldWatch()
+        val r = object : Runnable {
+            override fun run() {
+                if (!yielded) return
+                evaluateYield()
+                if (yielded) handler.postDelayed(this, com.karin.hyperpill.hook.YieldPolicy.YIELD_CHECK_INTERVAL_MS)
+            }
+        }
+        yieldWatch = r
+        handler.postDelayed(r, com.karin.hyperpill.hook.YieldPolicy.YIELD_CHECK_INTERVAL_MS)
+    }
+
+    private fun stopYieldWatch() {
+        yieldWatch?.let { handler.removeCallbacks(it) }
+        yieldWatch = null
+    }
+
+    /** Forgets a parked session without reopening it. */
+    private fun clearYield() {
+        yielded = false
+        stopYieldWatch()
+        yieldedDevice = null
+        yieldedContext = null
+        yieldedAddress = null
     }
 
     @Synchronized
     private fun connectInternal(context: Context, device: BluetoothDevice) {
         Log.diag("[Controller] connect() dev=${device.address} alreadyConnected=${connected.get()} current=${this.device?.address}")
+        // The official app owns the channel right now. Reopening here would fight it for the
+        // single SPP slot, so the request is refused and the parked session keeps waiting for
+        // the lease to expire -- leaveYield() reconnects on its own at that point.
+        if (yielded) {
+            Log.diag("[Controller]   -> yielded to the official app, refusing to open the channel")
+            return
+        }
         if (connected.get() && this.device?.address == device.address) {
             Log.diag("[Controller]   -> already connected, no-op")
             return
@@ -289,6 +495,13 @@ object PillSystemController {
                                 }
                             }, delayMs)
                         }
+                        // The official app heartbeats as soon as it starts, which is usually
+                        // *before* this socket exists. evaluateYield() saw no session back then
+                        // and correctly refused to stand aside; without this re-check the lease
+                        // would never be consulted again and the module would keep the channel
+                        // the official app is waiting for. Now that a session exists the decision
+                        // can finally be made.
+                        handler.postDelayed({ evaluateYield() }, 350L)
                     }
 
                     override fun onFrame(pdu: ByteArray) {
@@ -328,6 +541,9 @@ object PillSystemController {
 
     @Synchronized
     fun disconnect(context: Context?, device: BluetoothDevice?) {
+        // The user ended the session. Any parked hand-back state goes with it: reopening the
+        // earbuds later on behalf of a yield the user already cancelled would be a surprise.
+        clearYield()
         // A dropped RFCOMM stream tears the session down on its own (onError ->
         // disconnectInternal), which clears this.device. The headset then reports its
         // A2DP disconnect a few seconds later, and a guard of the form
@@ -354,7 +570,11 @@ object PillSystemController {
         disconnectInternal(notifyDisconnect = true, scheduleRetry = false)
     }
 
-    private fun disconnectInternal(notifyDisconnect: Boolean = false, scheduleRetry: Boolean = true) {
+    private fun disconnectInternal(
+        notifyDisconnect: Boolean = false,
+        scheduleRetry: Boolean = true,
+        keepReceiver: Boolean = false
+    ) {
         Log.diag("[Controller] disconnectInternal notify=$notifyDisconnect (client=${client != null} connected=${connected.get()})")
         val oldContext = context
         val oldDevice = device
@@ -367,7 +587,7 @@ object PillSystemController {
         pendingBattery = null
         settleUntilMs = 0L
         settleRetries = 0
-        if (receiverRegistered) {
+        if (receiverRegistered && !keepReceiver) {
             runCatching { oldContext?.unregisterReceiver(receiver) }
             receiverRegistered = false
         }
@@ -441,12 +661,26 @@ object PillSystemController {
     }
 
     private fun registerReceiverIfNeeded() {
-        val ctx = context ?: return
-        if (receiverRegistered) return
+        registerReceiverWith(context)
+    }
+
+    /**
+     * Registers the controller receiver on [ctx].
+     *
+     * Takes the context explicitly because the receiver has to survive a yield: the session
+     * itself is torn down, but the presence heartbeats that end the yield arrive through this
+     * very receiver.
+     */
+    private fun registerReceiverWith(ctx: Context?) {
+        if (ctx == null || receiverRegistered) return
         ctx.registerReceiver(
             receiver,
             IntentFilter(HyperPILLAction.ACTION_REFRESH_STATUS).apply {
                 addAction(HyperPILLAction.ACTION_APPLY_CONFIG)
+                // Needed while standing aside: the lease is refreshed by these broadcasts, and
+                // without them the module would only learn about the official app through the
+                // preference fallback, which is written from another process.
+                addAction(HyperPILLAction.ACTION_OFFICIAL_APP_PRESENCE)
             },
             Context.RECEIVER_EXPORTED
         )

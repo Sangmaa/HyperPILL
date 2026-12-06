@@ -64,6 +64,11 @@ object HeadsetStateDispatcher : HookContext() {
                     Log.diag("[HeadsetState]   -> instance ${instance?.javaClass?.name} is not a ContextWrapper")
                     return@hookAfter
                 }
+                // PillSystemController runs in this process, not in com.xiaomi.bluetooth, so
+                // this is the only place the settings provider can be reached from here.
+                // Without it ConfigManager falls back to a preference view that is empty in
+                // this process and every switch reads as its default (yield=false).
+                com.karin.hyperpill.hook.ConfigManager.attachContext(context)
                 val isPill = isPillDevice(device)
                 Log.diag("[HeadsetState]   -> isPill=$isPill")
                 if (!isPill) return@hookAfter

@@ -43,6 +43,7 @@ fun SettingsPage(
     val context = LocalContext.current
     var logLevel by remember { mutableIntStateOf(AppSettings.logLevel(context)) }
     var islandEnabled by remember { mutableStateOf(AppSettings.islandEnabled(context)) }
+    var yieldToOfficial by remember { mutableStateOf(AppSettings.yieldToOfficialApp(context)) }
     var launcherVisible by remember { mutableStateOf(LauncherIconController.isVisible(context)) }
 
     val logLevelItems = listOf(
@@ -110,6 +111,15 @@ fun SettingsPage(
                         onCheckedChange = { enabled ->
                             islandEnabled = enabled
                             AppSettings.setIslandEnabled(context, enabled)
+                        }
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.settings_yield_official),
+                        summary = stringResource(R.string.settings_yield_official_summary),
+                        checked = yieldToOfficial,
+                        onCheckedChange = { enabled ->
+                            yieldToOfficial = enabled
+                            AppSettings.setYieldToOfficialApp(context, enabled)
                         }
                     )
                 }

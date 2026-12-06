@@ -54,6 +54,8 @@
     <string name="settings_island_mode_summary">关闭后仅保留通知栏卡片</string>
     <string name="settings_hide_icon">隐藏桌面图标</string>
     <string name="settings_hide_icon_summary">关闭后可从 LSPosed 的模块页面再次进入</string>
+    <string name="settings_yield_official">打开官方 App 时让出耳机</string>
+    <string name="settings_yield_official_summary">耳机只能被一个程序连接。开启后，只要「MOONDROP Link」在运行，本模块就主动断开控制通道，避免两边抢连接导致设置失败；官方 App 关闭后自动接回。需要把官方 App 加进模块作用域。</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本、开发者与引用</string>
 

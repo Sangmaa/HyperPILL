@@ -40,6 +40,10 @@ class SettingsProvider : ContentProvider() {
                 prefs?.getString(ConfigManager.PREF_KEY_FAKE_DEVICE_ID, ConfigManager.DEFAULT_FAKE_DEVICE_ID)
                     ?: ConfigManager.DEFAULT_FAKE_DEVICE_ID
             )
+            KEY_YIELD_TO_OFFICIAL_APP -> out.putBoolean(
+                VALUE,
+                prefs?.getBoolean(ConfigManager.PREF_KEY_YIELD_TO_OFFICIAL_APP, false) ?: false
+            )
             KEY_ALL -> {
                 out.putBoolean(
                     ConfigManager.PREF_KEY_ISLAND_ENABLED,
@@ -49,6 +53,10 @@ class SettingsProvider : ContentProvider() {
                     ConfigManager.PREF_KEY_LOG_LEVEL,
                     prefs?.getInt(ConfigManager.PREF_KEY_LOG_LEVEL, ConfigManager.LOG_LEVEL_BASIC)
                         ?: ConfigManager.LOG_LEVEL_BASIC
+                )
+                out.putBoolean(
+                    ConfigManager.PREF_KEY_YIELD_TO_OFFICIAL_APP,
+                    prefs?.getBoolean(ConfigManager.PREF_KEY_YIELD_TO_OFFICIAL_APP, false) ?: false
                 )
             }
         }
@@ -82,6 +90,7 @@ class SettingsProvider : ContentProvider() {
         const val KEY_ISLAND_ENABLED = "islandEnabled"
         const val KEY_LOG_LEVEL = "logLevel"
         const val KEY_FAKE_DEVICE_ID = "fakeDeviceId"
+        const val KEY_YIELD_TO_OFFICIAL_APP = "yieldToOfficialApp"
         const val KEY_ALL = "all"
     }
 }
