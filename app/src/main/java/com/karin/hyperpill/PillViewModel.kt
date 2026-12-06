@@ -40,7 +40,6 @@ data class PillUiState(
     val oneBringTwoEnabled: Boolean? = null,
     val oneBringTwoTimeout: Int? = null,
     val voiceConf: VoiceConf? = null,
-    val spoofedDeviceName: String? = null,
     val message: String = "",
     val busy: Boolean = false,
     val refreshingDevices: Boolean = false
@@ -250,13 +249,13 @@ class PillViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val pills = adapter.bondedDevices
-            ?.filter { isPillName(it.name) }
+            ?.filter { com.karin.hyperpill.pods.DeviceGate.isListedName(it.name) }
             ?.sortedBy { it.name }
             .orEmpty()
         _uiState.update {
             it.copy(
                 devices = pills,
-                message = if (pills.isEmpty()) "未找到已配对的 Pill 设备" else "找到 ${pills.size} 个 Pill 设备",
+                message = if (pills.isEmpty()) "未找到已配对的 Moondrop 设备" else "找到 ${pills.size} 个 Moondrop 设备",
                 refreshingDevices = false
             )
         }
@@ -316,10 +315,6 @@ class PillViewModel(application: Application) : AndroidViewModel(application) {
     /** Re-syncs UI state with the system controller whenever the screen is shown. */
     fun syncWithSystemSession() {
         adoptSystemSessionIfAny()
-    }
-
-    fun spoofDevice(name: String?) {
-        _uiState.update { it.copy(spoofedDeviceName = name, message = if (name != null) "已伪装连接：$name" else "已取消伪装") }
     }
 
     fun connect(device: BluetoothDevice) {
@@ -654,9 +649,4 @@ class PillViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun isPillName(name: String?): Boolean {
-        if (name.isNullOrBlank()) return false
-        val n = name.lowercase()
-        return n.contains("pill") || n.contains("moondrop") || n.contains("oba") || n.contains("laplace")
-    }
 }

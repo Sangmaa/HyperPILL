@@ -31,24 +31,18 @@ private val logLevelValues = listOf(
     ConfigManager.LOG_LEVEL_BASIC,
     ConfigManager.LOG_LEVEL_DEBUG
 )
-private val islandModeValues = listOf(
-    ConfigManager.ISLAND_MODE_NONE,
-    ConfigManager.ISLAND_MODE_OFFICIAL,
-    ConfigManager.ISLAND_MODE_MODULE
-)
 
 @Composable
 fun SettingsPage(
     modifier: Modifier = Modifier,
     onOpenTheme: () -> Unit,
-    onOpenDebug: () -> Unit,
     onOpenAbout: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     bottomContentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val context = LocalContext.current
     var logLevel by remember { mutableIntStateOf(AppSettings.logLevel(context)) }
-    var islandMode by remember { mutableIntStateOf(AppSettings.islandMode(context)) }
+    var islandEnabled by remember { mutableStateOf(AppSettings.islandEnabled(context)) }
     var launcherVisible by remember { mutableStateOf(LauncherIconController.isVisible(context)) }
 
     val logLevelItems = listOf(
@@ -56,11 +50,7 @@ fun SettingsPage(
         stringResource(R.string.log_level_basic),
         stringResource(R.string.log_level_debug)
     )
-    val islandModeItems = listOf(
-        stringResource(R.string.island_mode_none),
-        stringResource(R.string.island_mode_official),
-        stringResource(R.string.island_mode_module)
-    )
+
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -113,14 +103,13 @@ fun SettingsPage(
         item {
             Card(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Column {
-                    OverlayDropdownPreference(
+                    SwitchPreference(
                         title = stringResource(R.string.settings_island_mode),
-                        items = islandModeItems,
-                        selectedIndex = islandModeValues.indexOf(islandMode),
-                        onSelectedIndexChange = { index ->
-                            val value = islandModeValues.getOrNull(index) ?: return@OverlayDropdownPreference
-                            islandMode = value
-                            AppSettings.setIslandMode(context, value)
+                        summary = stringResource(R.string.settings_island_mode_summary),
+                        checked = islandEnabled,
+                        onCheckedChange = { enabled ->
+                            islandEnabled = enabled
+                            AppSettings.setIslandEnabled(context, enabled)
                         }
                     )
                 }
@@ -130,11 +119,6 @@ fun SettingsPage(
         item {
             Card(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Column {
-                    BasicComponent(
-                        title = stringResource(R.string.settings_debug),
-                        summary = stringResource(R.string.settings_debug_summary),
-                        onClick = onOpenDebug
-                    )
                     BasicComponent(
                         title = stringResource(R.string.settings_about),
                         summary = stringResource(R.string.settings_about_summary),

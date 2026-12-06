@@ -97,13 +97,8 @@ object HeadsetStateDispatcher : HookContext() {
         }
     }
 
-    private fun isPillDevice(device: android.bluetooth.BluetoothDevice): Boolean {
-        val name = runCatching { device.name ?: device.alias }.getOrNull().orEmpty()
-        if (name.isBlank()) return false
-        if (com.karin.hyperpill.pods.PillProducts.fromDeviceName(name) != null) return true
-        val n = name.lowercase()
-        return n.contains("pill") || n.contains("oba") || n.contains("laplace")
-    }
+    private fun isPillDevice(device: android.bluetooth.BluetoothDevice): Boolean =
+        com.karin.hyperpill.pods.DeviceGate.isSupportedDevice(device)
 }
 
 object BluetoothUpstreamHeadsetHook : HookContext() {
@@ -353,11 +348,9 @@ object BluetoothUpstreamHeadsetHook : HookContext() {
     private fun isPillDevice(device: android.bluetooth.BluetoothDevice?): Boolean {
         if (device == null) return false
         val address = runCatching { device.address }.getOrNull()
-        val name = runCatching { device.name ?: device.alias }.getOrNull().orEmpty()
-        val result = com.karin.hyperpill.pods.PillProducts.fromDeviceName(name) != null ||
-            name.lowercase().contains("pill") ||
-            name.lowercase().contains("oba") ||
-            name.lowercase().contains("laplace") ||
+        // An address already claimed in this session keeps its support even when the
+        // broadcast name is blank (some headsets only publish it after bonding).
+        val result = com.karin.hyperpill.pods.DeviceGate.isSupportedDevice(device) ||
             (address != null && isPillAddress(address))
         if (result && address != null) knownAddresses.add(address.uppercase())
         return result
@@ -599,11 +592,7 @@ object MiLinkServiceHook : HookContext() {
     private fun isPillDevice(device: android.bluetooth.BluetoothDevice): Boolean {
         val address = runCatching { device.address }.getOrNull()
         if (address != null && isPillAddress(address)) return true
-        val name = runCatching { device.name ?: device.alias }.getOrNull().orEmpty()
-        val result = com.karin.hyperpill.pods.PillProducts.fromDeviceName(name) != null ||
-            name.lowercase().contains("pill") ||
-            name.lowercase().contains("oba") ||
-            name.lowercase().contains("laplace")
+        val result = com.karin.hyperpill.pods.DeviceGate.isSupportedDevice(device)
         if (result && address != null) {
             knownAddresses.add(address.uppercase())
             currentAddress = address
@@ -683,6 +672,15 @@ object DeviceCardHook : HookContext() {
 
 object MiBluetoothToastHook : HookContext() {
     private const val TAG = "HyperPILL-MiToast"
+
+    /**
+     * notifyId of the system's own "connected / wear state" island.
+     *
+     * Verified against HyperOS 4: MiuiBluetoothNotification$d.handleMessage builds the
+     * bundle for this id and hands it to invokeStatusBar.
+     */
+    private const val ISLAND_NOTIFY_ID = "headset_wear_notification"
+
     private var connectedAddress: String? = null
     private var islandShownForAddress: String? = null
 
@@ -760,6 +758,48 @@ object MiBluetoothToastHook : HookContext() {
             return
         }
         Log.diag("[MiToast] constructor hooks INSTALLED for: ${installedSignatures.joinToString()}")
+        installStatusBarHook(notificationClass)
+    }
+
+    /**
+     * Suppresses HyperOS' own headset island so the module is the only island source.
+     *
+     * The module used to expose three island modes (off / official / module) and let the
+     * system draw its own pop-up in the middle one. On HyperOS 4 that mode was a dead end:
+     * `MiuiBluetoothNotification` only posts its `headset_wear_notification` strong toast
+     * on some builds (and only for wear-state changes on others), so the switch silently
+     * behaved like "off". The user asked for exactly two states instead -- island on or
+     * island off -- with no third variant, so the system's island is now always swallowed
+     * and the module's own island is the only thing that can appear.
+     *
+     * Swallowing is also the safe default: on a build that does post the strong toast, an
+     * unswallowed system island would compete with the module's island and show the
+     * system's own (unverified) percentages next to ours.
+     */
+    private fun installStatusBarHook(notificationClass: Class<*>) {
+        val method = runCatching {
+            notificationClass.getDeclaredMethod(
+                "invokeStatusBar",
+                android.content.Context::class.java,
+                String::class.java,
+                android.os.Bundle::class.java
+            ).apply { isAccessible = true }
+        }.getOrNull()
+        if (method == null) {
+            Log.diag("[MiToast] invokeStatusBar missing — system island cannot be suppressed")
+            return
+        }
+        runCatching {
+            hookBefore(method) {
+                val bundle = args.getOrNull(2) as? android.os.Bundle ?: return@hookBefore
+                if (bundle.getString("notifyId") != ISLAND_NOTIFY_ID) return@hookBefore
+                result = null
+                Log.diag("[MiToast] system island swallowed")
+            }
+            Log.diag("[MiToast] invokeStatusBar hook INSTALLED")
+        }.onFailure {
+            Log.diag("[MiToast] invokeStatusBar hook FAILED: $it", it)
+        }
     }
 
     /**
@@ -790,6 +830,9 @@ object MiBluetoothToastHook : HookContext() {
     }
 
     private fun registerFocusIslandReceiver(context: android.content.Context) {
+        // The switch lives in the app's preferences, which the hooked process cannot read
+        // through LSPosed's remote preferences on this device; the provider needs a Context.
+        com.karin.hyperpill.hook.ConfigManager.attachContext(context)
         if (!receiverRegistered.compareAndSet(false, true)) {
             Log.diag("[MiToast] receiver already registered — skipping duplicate on ${context.packageName}")
             return
@@ -865,15 +908,12 @@ object MiBluetoothToastHook : HookContext() {
                         device?.let {
                             com.karin.hyperpill.utils.HyperPillNotificationUtil.showPodsNotification(ctx, it, battery)
                         }
-                        // The user-facing island switch: NONE drops the module island
-                        // entirely, OFFICIAL leaves the pop-up to HyperOS itself and only
-                        // keeps the persistent card, MODULE (default) shows the ear-art
-                        // island once per connection.
-                        val islandMode = com.karin.hyperpill.hook.ConfigManager.islandMode()
-                        if (islandMode == com.karin.hyperpill.hook.ConfigManager.ISLAND_MODE_NONE) {
-                            Log.diag("[MiToast]   -> island skipped, mode=NONE")
-                        } else if (islandMode == com.karin.hyperpill.hook.ConfigManager.ISLAND_MODE_OFFICIAL) {
-                            Log.diag("[MiToast]   -> island skipped, mode=OFFICIAL")
+                        // The user-facing switch is a plain on/off: the module either
+                        // pops its own island once per connection or pops nothing. The
+                        // system's own island is suppressed separately, so "off" really
+                        // means no island at all.
+                        if (!com.karin.hyperpill.hook.ConfigManager.islandEnabled()) {
+                            Log.diag("[MiToast]   -> island skipped, disabled in settings")
                         } else if (islandShownForAddress != address) {
                             val deviceName = runCatching { device?.alias ?: device?.name }.getOrNull()
                             val ok = com.karin.hyperpill.utils.FocusIslandUtil.showBatteryIsland(ctx, battery, deviceName)
@@ -948,14 +988,8 @@ object MoreSettingsRedirectHook : HookContext() {
         }
     }
 
-    private fun isPillDevice(device: android.bluetooth.BluetoothDevice?): Boolean {
-        if (device == null) return false
-        val name = runCatching { device.name ?: device.alias }.getOrNull().orEmpty()
-        return com.karin.hyperpill.pods.PillProducts.fromDeviceName(name) != null ||
-            name.lowercase().contains("pill") ||
-            name.lowercase().contains("oba") ||
-            name.lowercase().contains("laplace")
-    }
+    private fun isPillDevice(device: android.bluetooth.BluetoothDevice?): Boolean =
+        com.karin.hyperpill.pods.DeviceGate.isSupportedDevice(device)
 
     private fun findClassOrNull(className: String): Class<*>? =
         runCatching { findClass(className) }.getOrNull()

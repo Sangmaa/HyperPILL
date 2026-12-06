@@ -74,7 +74,32 @@ object PillProducts {
         if (n.contains("oba") || n.contains("laplace")) {
             return all.firstOrNull { it.model.contains("OBA", ignoreCase = true) }
         }
-        return null
+        // Names the eight-product table does not spell exactly ("MOONDROP PILLS",
+        // "ZZZ-ANGELS-OWS") still belong to the Pill hardware family and share its
+        // artwork. DeviceCatalog holds the full alias list, so resolve through it
+        // instead of falling back to the first product for every unknown name.
+        val entry = DeviceCatalog.match(name) ?: return null
+        if (!entry.pillFamily) return null
+        return familyFallback(entry)
+    }
+
+    /**
+     * Maps a Pill-family catalogue entry onto the closest bundled product.
+     *
+     * The collab variants have their own artwork; everything else (PILLS, ZZZ-ANGELS-OWS)
+     * reuses the plain MOONDROP Pill art rather than showing nothing.
+     */
+    private fun familyFallback(entry: DeviceCatalog.Entry): PillProduct? {
+        val target = when {
+            entry.name.contains("Hitori", ignoreCase = true) -> "Pill Gotoh Hitori"
+            entry.name.contains("Nijika", ignoreCase = true) -> "Pill Ijichi Nijika"
+            entry.name.contains("Ryo", ignoreCase = true) -> "Pill Yamada Ryo"
+            entry.name.contains("Ikuyo", ignoreCase = true) -> "Pill Kita Ikuyo"
+            entry.name.contains("PANDAER", ignoreCase = true) -> "PANDAER Open Air Pill"
+            entry.name.contains("LAPLACE", ignoreCase = true) -> "LAPLACE-OBA-Ⅱ"
+            else -> "MOONDROP Pill"
+        }
+        return all.firstOrNull { it.name == target }
     }
 
     fun fromUuid(uuid: String?): PillProduct? {

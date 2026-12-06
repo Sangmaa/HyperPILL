@@ -90,8 +90,7 @@ class MainActivity : ComponentActivity() {
                     onSetOneBringTwo = { viewModel.setOneBringTwoState(it) },
                     onSetOneBringTwoTimeout = { viewModel.setOneBringTwoTimeout(it) },
                     onSetVoiceEnabled = { viewModel.setVoiceEnabled(it) },
-                    onSetVoiceVolume = { viewModel.setVoiceVolume(it) },
-                    onSpoofDevice = { viewModel.spoofDevice(it) }
+                    onSetVoiceVolume = { viewModel.setVoiceVolume(it) }
                 )
             }
         }

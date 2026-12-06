@@ -60,7 +60,7 @@ fun HomePage(
     bottomContentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
     val context = LocalContext.current
-    val connected = state.connected || state.spoofedDeviceName != null
+    val connected = state.connected
     // The LSPosed service is optional: when it is not bound the scope list is simply
     // unknown, which must not be reported as "scopes missing" or the card would stay
     // orange on a perfectly working module.
@@ -69,8 +69,7 @@ fun HomePage(
     } ?: true
     val left = state.batteryLevels[GaiaProtocol.BATTERY_LEFT]
     val right = state.batteryLevels[GaiaProtocol.BATTERY_RIGHT]
-    val deviceName = state.spoofedDeviceName
-        ?: state.selectedDevice?.name
+    val deviceName = state.selectedDevice?.name
         ?: state.connectedDeviceName
         ?: state.connectedAddress
 

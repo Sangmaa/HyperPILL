@@ -57,7 +57,7 @@ class HookEntry : XposedModule() {
         val configListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == ConfigManager.PREF_KEY_FAKE_DEVICE_ID ||
                 key == ConfigManager.PREF_KEY_LOG_LEVEL ||
-                key == ConfigManager.PREF_KEY_ISLAND_MODE
+                key == ConfigManager.PREF_KEY_ISLAND_ENABLED
             ) {
                 ConfigManager.refreshFromPrefs(hook.prefs)
             }

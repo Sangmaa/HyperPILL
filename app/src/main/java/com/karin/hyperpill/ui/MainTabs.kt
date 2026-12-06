@@ -22,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import com.karin.hyperpill.PillUiState
 import com.karin.hyperpill.R
 import com.karin.hyperpill.ui.pages.AboutPage
-import com.karin.hyperpill.ui.pages.DebugPage
 import com.karin.hyperpill.ui.pages.DeviceConfigPage
 import com.karin.hyperpill.ui.pages.DevicePickerPage
 import com.karin.hyperpill.ui.pages.HomePage
@@ -62,14 +61,12 @@ fun MainTabs(
     onSetOneBringTwo: (Boolean) -> Unit,
     onSetOneBringTwoTimeout: (Int) -> Unit,
     onSetVoiceEnabled: (Boolean) -> Unit,
-    onSetVoiceVolume: (Int) -> Unit,
-    onSpoofDevice: (String?) -> Unit
+    onSetVoiceVolume: (Int) -> Unit
 ) {
     val tabs = remember { MainTab.entries.toList() }
     var selectedTab by rememberSaveable { mutableIntStateOf(MainTab.Module.ordinal) }
     var showDetail by rememberSaveable { mutableIntStateOf(0) }
     var showTheme by rememberSaveable { mutableIntStateOf(0) }
-    var showDebug by rememberSaveable { mutableIntStateOf(0) }
     var showAbout by rememberSaveable { mutableIntStateOf(0) }
 
     val pagerState = rememberPagerState(
@@ -95,11 +92,10 @@ fun MainTabs(
 
     val context = LocalContext.current
     val onFirstTab = selectedTab == MainTab.Module.ordinal
-    BackHandler(enabled = onFirstTab || showDetail == 1 || showTheme == 1 || showDebug == 1 || showAbout == 1) {
+    BackHandler(enabled = onFirstTab || showDetail == 1 || showTheme == 1 || showAbout == 1) {
         when {
             showDetail == 1 -> showDetail = 0
             showTheme == 1 -> showTheme = 0
-            showDebug == 1 -> showDebug = 0
             showAbout == 1 -> showAbout = 0
             !onFirstTab -> selectedTab = MainTab.Module.ordinal
             else -> (context as? android.app.Activity)?.finish()
@@ -155,16 +151,11 @@ fun MainTabs(
 
                     MainTab.Settings -> SettingsTabPage(
                         showTheme = showTheme == 1,
-                        showDebug = showDebug == 1,
                         showAbout = showAbout == 1,
-                        state = state,
                         onOpenTheme = { showTheme = 1 },
                         onCloseTheme = { showTheme = 0 },
-                        onOpenDebug = { showDebug = 1 },
-                        onCloseDebug = { showDebug = 0 },
                         onOpenAbout = { showAbout = 1 },
-                        onCloseAbout = { showAbout = 0 },
-                        onSpoofDevice = onSpoofDevice
+                        onCloseAbout = { showAbout = 0 }
                     )
                 }
             }
@@ -263,24 +254,15 @@ private fun EarphonesTabPage(
 @Composable
 private fun SettingsTabPage(
     showTheme: Boolean,
-    showDebug: Boolean,
     showAbout: Boolean,
-    state: PillUiState,
     onOpenTheme: () -> Unit,
     onCloseTheme: () -> Unit,
-    onOpenDebug: () -> Unit,
-    onCloseDebug: () -> Unit,
     onOpenAbout: () -> Unit,
-    onCloseAbout: () -> Unit,
-    onSpoofDevice: (String?) -> Unit
+    onCloseAbout: () -> Unit
 ) {
     when {
         showTheme -> {
             ThemeSettingsPage(onBack = onCloseTheme)
-            return
-        }
-        showDebug -> {
-            DebugPage(state = state, onBack = onCloseDebug, onSpoofDevice = onSpoofDevice)
             return
         }
         showAbout -> {
@@ -304,7 +286,6 @@ private fun SettingsTabPage(
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
             onOpenTheme = onOpenTheme,
-            onOpenDebug = onOpenDebug,
             onOpenAbout = onOpenAbout,
             contentPadding = padding
         )

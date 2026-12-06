@@ -9,7 +9,7 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
  * UI-side settings.
  *
  * Theme and accent only affect this app process, so they live in the app's own preferences.
- * Log level and island mode are read by the hooks running inside the Bluetooth and SystemUI
+ * Log level and the island switch are read by the hooks running inside the Bluetooth and SystemUI
  * processes; those hooks read them with getRemotePreferences(ConfigManager.PREFS_NAME), which
  * LSPosed backs with this app's own shared_prefs file. Writing the same file here therefore
  * reaches the hooks directly, without depending on the optional XposedService binding.
@@ -53,11 +53,11 @@ object AppSettings {
         hookPrefs(context).edit().putInt(ConfigManager.PREF_KEY_LOG_LEVEL, level).commit()
     }
 
-    fun islandMode(context: Context): Int =
-        hookPrefs(context).getInt(ConfigManager.PREF_KEY_ISLAND_MODE, ConfigManager.ISLAND_MODE_MODULE)
+    fun islandEnabled(context: Context): Boolean =
+        hookPrefs(context).getBoolean(ConfigManager.PREF_KEY_ISLAND_ENABLED, true)
 
-    fun setIslandMode(context: Context, mode: Int) {
-        hookPrefs(context).edit().putInt(ConfigManager.PREF_KEY_ISLAND_MODE, mode).commit()
+    fun setIslandEnabled(context: Context, enabled: Boolean) {
+        hookPrefs(context).edit().putBoolean(ConfigManager.PREF_KEY_ISLAND_ENABLED, enabled).commit()
     }
 
     /**

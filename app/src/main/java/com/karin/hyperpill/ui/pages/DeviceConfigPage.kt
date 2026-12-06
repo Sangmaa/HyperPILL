@@ -74,8 +74,7 @@ fun DeviceConfigPage(
     // Same fallback as HomePage: when the system side owns the session there is no local
     // BluetoothDevice, so the name announced over the broadcasts is what identifies the
     // product (and therefore which artwork to show).
-    val deviceName = state.spoofedDeviceName
-        ?: state.selectedDevice?.name
+    val deviceName = state.selectedDevice?.name
         ?: state.connectedDeviceName
         ?: state.connectedAddress
     val product = PillProducts.fromDeviceName(deviceName)

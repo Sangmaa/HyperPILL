@@ -64,6 +64,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!--
+            Settings bridge for the hooked processes. LSPosed's getRemotePreferences() returns
+            an empty view inside com.xiaomi.bluetooth on this device, so the hooks read the
+            switch through this provider instead. It exposes read-only booleans/ints and no
+            device or user data, which is why exported is acceptable here.
+        -->
+        <provider
+            android:name=".SettingsProvider"
+            android:authorities="com.karin.hyperpill.SettingsProvider"
+            android:exported="true" />
     </application>
 
 </manifest>

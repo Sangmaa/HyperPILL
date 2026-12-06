@@ -50,11 +50,10 @@
     <string name="settings_theme_summary">主题与强调色</string>
     <string name="settings_language">语言</string>
     <string name="settings_log_level">日志级别</string>
-    <string name="settings_island_mode">灵动岛模式</string>
+    <string name="settings_island_mode">连接时弹出灵动岛</string>
+    <string name="settings_island_mode_summary">关闭后仅保留通知栏卡片</string>
     <string name="settings_hide_icon">隐藏桌面图标</string>
     <string name="settings_hide_icon_summary">关闭后可从 LSPosed 的模块页面再次进入</string>
-    <string name="settings_debug">调试功能</string>
-    <string name="settings_debug_summary">模拟已连接设备</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_summary">版本、开发者与引用</string>
 
@@ -76,9 +75,6 @@
     <string name="log_level_basic">基础</string>
     <string name="log_level_debug">调试</string>
 
-    <string name="island_mode_none">关闭</string>
-    <string name="island_mode_official">系统灵动岛</string>
-    <string name="island_mode_module">模块灵动岛</string>
 
     <string name="about_version">版本</string>
     <string name="about_project">项目地址</string>

@@ -38,9 +38,8 @@ fun DevicePickerPage(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     bottomContentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-    val connected = state.connected || state.spoofedDeviceName != null
-    val deviceName = state.spoofedDeviceName
-        ?: state.selectedDevice?.name
+    val connected = state.connected
+    val deviceName = state.selectedDevice?.name
         ?: state.connectedDeviceName
         ?: state.connectedAddress
 
